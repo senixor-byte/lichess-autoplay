@@ -2,7 +2,15 @@
 
 Локальный Stockfish играет против встроенного ИИ Lichess через Bot API. Скрипт открывает партию в браузере для просмотра.
 
-## Установка и проверка на Windows
+## Проверка одной командой в PowerShell
+
+```powershell
+$d = Join-Path $env:TEMP ([guid]::NewGuid().ToString()); New-Item -ItemType Directory -Path $d | Out-Null; Invoke-WebRequest -UseBasicParsing 'https://github.com/senixor-byte/lichess-autoplay/archive/refs/heads/main.zip' -OutFile "$d\repo.zip"; Expand-Archive "$d\repo.zip" $d; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\lichess-autoplay-main\check.ps1"
+```
+
+Команда скачивает репозиторий, Python и Stockfish, затем проверяет, что движок делает легальный ход. Для проверки не нужен аккаунт Lichess. Параметр ExecutionPolicy действует только на запущенный для проверки процесс PowerShell.
+
+## Ручная установка на Windows
 
 Скопируй HTTPS-ссылку через **Code → HTTPS**, выполни git clone с этой ссылкой и открой получившуюся папку в PowerShell. Нужен Python 3.10 или новее. Скачай [Stockfish для Windows](https://stockfishchess.org/download/), распакуй архив и подставь путь к .exe.
 
