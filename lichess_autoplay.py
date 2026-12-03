@@ -3,6 +3,7 @@ import getpass
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import webbrowser
 
@@ -25,6 +26,27 @@ def api(session, method, path, **kwargs):
         response.close()
         raise RuntimeError(f"Lichess HTTP {status}: {detail}")
     return response
+
+
+def challenge_player(session, username, settings):
+    print(f"Отправляю нерейтинговый вызов игроку {username}.", flush=True)
+    with api(
+        session, "POST", f"/api/challenge/{username}", stream=True,
+        data={**settings, "rated": "false", "keepAliveStream": "true"},
+    ) as stream:
+        game_id = None
+        for line in stream.iter_lines(chunk_size=1):
+            if not line:
+                continue
+            event = json.loads(line)
+            if "id" in event:
+                game_id = event["id"]
+                print("Жду, пока соперник примет вызов. Ctrl+C — выйти.", flush=True)
+            if "done" in event:
+                if event["done"] == "accepted" and game_id:
+                    return game_id
+                raise RuntimeError(f"Вызов завершён: {event['done']}.")
+    raise RuntimeError("Ответ на вызов не получен.")
 
 
 def play(session, engine, game_id, user_id):
@@ -82,9 +104,37 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--upgrade", metavar="USERNAME", help="Необратимо перевести указанный аккаунт в BOT")
     mode.add_argument("--check", action="store_true", help="Проверить Stockfish локально, без токена")
+    mode.add_argument("--menu", action="store_true", help="Открыть Lichess и выбрать режим")
+    mode.add_argument("--opponent", metavar="USERNAME", help="Вызвать игрока на нерейтинговую партию")
     parser.add_argument("--level", type=int, choices=range(1, 9), default=4, help="Уровень ИИ Lichess")
     parser.add_argument("--game", help="ID партии из ссылки, чтобы продолжить после обрыва")
     args = parser.parse_args()
+    if args.menu:
+        print(f"Открываю {LICHESS}", flush=True)
+        webbrowser.open(LICHESS)
+        print("\n1 — Играть против ИИ\n2 — Вызвать игрока\n3 — Проверить Stockfish\n4 — Настроить BOT-аккаунт\n0 — Выйти")
+        choice = input("Режим: ").strip()
+        while choice not in {"0", "1", "2", "3", "4"}:
+            choice = input("Введи 0, 1, 2, 3 или 4: ").strip()
+        if choice == "0":
+            return
+        if choice == "1":
+            level = input("Уровень ИИ от 1 до 8 [4]: ").strip() or "4"
+            while level not in "12345678" or len(level) != 1:
+                level = input("Введи цифру от 1 до 8: ").strip()
+            args.level = int(level)
+        if choice == "2":
+            args.opponent = input("Ник соперника на Lichess: ").strip()
+        if choice == "3":
+            args.check = True
+        if choice == "4":
+            print("Этот шаг необратимо переводит новый аккаунт Lichess в BOT.")
+            webbrowser.open(f"{LICHESS}/account/oauth/token/create?scopes[]=bot:play")
+            args.upgrade = input("Ник нового аккаунта или Enter для выхода: ").strip()
+            if not args.upgrade:
+                return
+    if args.opponent is not None and not re.fullmatch(r"[A-Za-z0-9_-]+", args.opponent):
+        parser.error("Укажи ник игрока Lichess.")
     if not args.upgrade and (args.engine is None or not args.engine.is_file()):
         parser.error("Укажи путь к Stockfish через --engine.")
     if args.game and (len(args.game) != 8 or not args.game.isascii() or not args.game.isalnum()):
@@ -122,13 +172,15 @@ def main():
             game_id = args.game
             if game_id is None:
                 settings = {
-                    "level": args.level,
                     "clock.limit": 600,
                     "clock.increment": 5,
                     "variant": "standard",
                 }
-                with api(session, "POST", "/api/challenge/ai", data=settings) as response:
-                    game_id = response.json()["id"]
+                if args.opponent:
+                    game_id = challenge_player(session, args.opponent, settings)
+                else:
+                    with api(session, "POST", "/api/challenge/ai", data={**settings, "level": args.level}) as response:
+                        game_id = response.json()["id"]
 
             url = f"{LICHESS}/{game_id}"
             print(f"Смотри партию: {url}", flush=True)
@@ -143,7 +195,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
         sys.exit("\nБот остановлен.")
     except (OSError, requests.RequestException, RuntimeError, chess.engine.EngineError) as error:
         sys.exit(f"Ошибка: {error}")
