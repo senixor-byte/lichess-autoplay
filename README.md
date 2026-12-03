@@ -8,9 +8,9 @@
 $d = Join-Path $env:TEMP ([guid]::NewGuid().ToString()); New-Item -ItemType Directory -Path $d | Out-Null; Invoke-WebRequest -UseBasicParsing 'https://github.com/senixor-byte/lichess-autoplay/archive/refs/heads/main.zip' -OutFile "$d\repo.zip"; Expand-Archive "$d\repo.zip" $d; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\lichess-autoplay-main\check.ps1"
 ```
 
-Команда скачивает репозиторий, Python и Stockfish, открывает Lichess и показывает меню в PowerShell. Выбери **1** для партии против ИИ, **2** для вызова игрока по нику, **3** для проверки Stockfish без аккаунта или **4** для настройки нового BOT-аккаунта.
+Команда скачивает репозиторий, Python и Stockfish и открывает в браузере локальную партию **Stockfish против Stockfish**. Движок ходит за обе стороны. Токен и аккаунт не нужны. Чтобы закрыть автоигру, нажми **Ctrl+C** в PowerShell.
 
-Для проверки без меню добавь `-CheckOnly` в конец команды. Параметр ExecutionPolicy действует только на запущенный процесс PowerShell.
+Добавь `-Menu` в конец команды для меню Lichess или `-CheckOnly` для быстрой проверки движка. Параметр ExecutionPolicy действует только на запущенный процесс PowerShell.
 
 ## Ручная установка на Windows
 

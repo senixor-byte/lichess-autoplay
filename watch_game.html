@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stockfish против Stockfish</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #171d21; color: #f3efe6; font: 16px system-ui, sans-serif; }
+    main { max-width: 1000px; margin: auto; padding: 2rem clamp(1rem, 4vw, 2.5rem); }
+    h1 { margin: 0 0 .4rem; font-size: clamp(1.6rem, 5vw, 2.5rem); }
+    #status { color: #c7d0cd; min-height: 1.5rem; margin: 0 0 1.1rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 620px) minmax(140px, 1fr); gap: 1.25rem; }
+    #board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; overflow: hidden; border-radius: .6rem; }
+    .square { display: grid; place-items: center; position: relative; min-width: 0; line-height: 1; background: #ebdcc3; }
+    .dark { background: #718e88; }
+    .last { background: #d3ae55; }
+    .piece { font: clamp(1.25rem, 8vw, 3.8rem)/1 "Segoe UI Symbol", "DejaVu Sans", serif; color: #21262b; }
+    .white { color: #fffaf0; text-shadow: 0 1px 2px #20252a, 1px 0 #20252a, -1px 0 #20252a; }
+    .rank, .file { position: absolute; color: #182b29; font-size: clamp(.55rem, 1.5vw, .75rem); font-weight: 700; }
+    .rank { top: .22rem; left: .24rem; } .file { bottom: .18rem; right: .24rem; }
+    aside { padding: .8rem 1rem; min-width: 0; background: #222b30; border-radius: .6rem; }
+    h2 { margin: 0 0 .5rem; font-size: 1rem; }
+    #moves { height: min(52vw, 510px); margin: 0; overflow: auto; padding-left: 2.3rem; font: .9rem/1.6 ui-monospace, monospace; }
+    @media (max-width: 600px) {
+      .layout { grid-template-columns: 1fr; }
+      #moves { height: 8rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Stockfish против Stockfish</h1>
+    <p id="status" role="status">Загружаю доску…</p>
+    <div class="layout">
+      <div id="board" aria-label="Шахматная доска"></div>
+      <aside><h2>Ходы</h2><ol id="moves"></ol></aside>
+    </div>
+  </main>
+  <script>
+    const board = document.querySelector("#board");
+    const status = document.querySelector("#status");
+    const moves = document.querySelector("#moves");
+    const symbols = {k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟"};
+    const squares = [];
+    for (let rank = 8; rank >= 1; rank--) {
+      for (let column = 0; column < 8; column++) {
+        const file = "abcdefgh"[column];
+        const square = document.createElement("div");
+        const piece = document.createElement("span");
+        square.className = (rank + column) % 2 ? "square dark" : "square";
+        piece.className = "piece";
+        square.append(piece);
+        for (const [label, value] of [[column === 0 && "rank", rank], [rank === 1 && "file", file]]) {
+          if (!label) continue;
+          const coordinate = document.createElement("span");
+          coordinate.className = label;
+          coordinate.textContent = value;
+          square.append(coordinate);
+        }
+        board.append(square);
+        squares.push({square, piece, name: file + rank});
+      }
+    }
+    let positionKey = "";
+    async function refresh() {
+      try {
+        const response = await fetch("/state", {cache: "no-store"});
+        if (!response.ok) throw new Error("state");
+        const state = await response.json();
+        status.textContent = state.result ? "Партия закончилась · " + state.result : state.turn;
+        const nextKey = state.pieces + state.lastMove + state.moves.length;
+        if (nextKey !== positionKey) {
+          positionKey = nextKey;
+          const pieces = state.pieces.replaceAll("/", "").replace(/[1-8]/g, n => ".".repeat(Number(n)));
+          squares.forEach(({square, piece, name}, i) => {
+            const letter = pieces[i];
+            piece.textContent = symbols[letter.toLowerCase()] ?? "";
+            piece.classList.toggle("white", letter !== "." && letter === letter.toUpperCase());
+            square.classList.toggle("last", [state.lastMove.slice(0, 2), state.lastMove.slice(2, 4)].includes(name));
+          });
+          moves.replaceChildren();
+          for (let i = 0; i < state.moves.length; i += 2) {
+            const line = document.createElement("li");
+            line.textContent = [state.moves[i], state.moves[i + 1]].filter(Boolean).join("  ");
+            moves.append(line);
+          }
+          moves.scrollTop = moves.scrollHeight;
+        }
+        if (state.result) return;
+      } catch {
+        status.textContent = "Жду подключения к локальной партии…";
+      }
+      setTimeout(refresh, 300);
+    }
+    refresh();
+  </script>
+</body>
+</html>

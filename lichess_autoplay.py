@@ -104,6 +104,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--upgrade", metavar="USERNAME", help="Необратимо перевести указанный аккаунт в BOT")
     mode.add_argument("--check", action="store_true", help="Проверить Stockfish локально, без токена")
+    mode.add_argument("--watch", action="store_true", help="Смотреть локальную автоигру без токена")
     mode.add_argument("--menu", action="store_true", help="Открыть Lichess и выбрать режим")
     mode.add_argument("--opponent", metavar="USERNAME", help="Вызвать игрока на нерейтинговую партию")
     parser.add_argument("--level", type=int, choices=range(1, 9), default=4, help="Уровень ИИ Lichess")
@@ -112,10 +113,10 @@ def main():
     if args.menu:
         print(f"Открываю {LICHESS}", flush=True)
         webbrowser.open(LICHESS)
-        print("\n1 — Играть против ИИ\n2 — Вызвать игрока\n3 — Проверить Stockfish\n4 — Настроить BOT-аккаунт\n0 — Выйти")
+        print("\n1 — Играть против ИИ\n2 — Вызвать игрока\n3 — Проверить Stockfish\n4 — Настроить BOT-аккаунт\n5 — Смотреть автоигру без токена\n0 — Выйти")
         choice = input("Режим: ").strip()
-        while choice not in {"0", "1", "2", "3", "4"}:
-            choice = input("Введи 0, 1, 2, 3 или 4: ").strip()
+        while choice not in {"0", "1", "2", "3", "4", "5"}:
+            choice = input("Введи цифру от 0 до 5: ").strip()
         if choice == "0":
             return
         if choice == "1":
@@ -133,6 +134,8 @@ def main():
             args.upgrade = input("Ник нового аккаунта или Enter для выхода: ").strip()
             if not args.upgrade:
                 return
+        if choice == "5":
+            args.watch = True
     if args.opponent is not None and not re.fullmatch(r"[A-Za-z0-9_-]+", args.opponent):
         parser.error("Укажи ник игрока Lichess.")
     if not args.upgrade and (args.engine is None or not args.engine.is_file()):
@@ -147,6 +150,12 @@ def main():
             if result.move not in board.legal_moves:
                 raise RuntimeError("Движок не вернул легальный ход.")
             print(f"OK — {engine.id.get('name', 'UCI-движок')}, пробный ход {board.san(result.move)}.")
+        return
+
+    if args.watch:
+        from watch_game import watch_game
+
+        watch_game(args.engine)
         return
 
     token = (os.environ.get("LICHESS_BOT_TOKEN") or getpass.getpass("Токен Lichess (bot:play): ")).strip()

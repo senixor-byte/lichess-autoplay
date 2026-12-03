@@ -1,4 +1,4 @@
-param([switch]$CheckOnly)
+param([switch]$CheckOnly, [switch]$Menu)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -35,6 +35,6 @@ $stockfish = Get-ToolExecutable 'Stockfish' $stockfishDir "https://github.com/of
 $requirements = Join-Path $PSScriptRoot 'requirements.txt'
 $script = Join-Path $PSScriptRoot 'lichess_autoplay.py'
 
-$mode = if ($CheckOnly) { '--check' } else { '--menu' }
+$mode = if ($CheckOnly) { '--check' } elseif ($Menu) { '--menu' } else { '--watch' }
 & $uv run --isolated --python 3.12 --python-preference only-managed --with-requirements $requirements -- $script $mode --engine $stockfish
 exit $LASTEXITCODE
